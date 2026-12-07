@@ -17,7 +17,42 @@ const sessionSecret = process.env.SESSION_SECRET || randomBytes(32).toString("he
 const backendRoot = path.dirname(fileURLToPath(import.meta.url));
 const clientBuild = path.resolve(backendRoot, "../frontend/dist");
 
+function getAllowedOrigins() {
+  const configuredOrigins = process.env.CLIENT_ORIGIN;
+  if (configuredOrigins) {
+    return configuredOrigins.split(",")
+      .map((value) => value.trim())
+      .filter(Boolean)
+      .map((value) => new URL(value).origin);
+  }
+
+  if (process.env.NODE_ENV === "production") {
+    return ["https://gizaproperties.vercel.app", "https://gizaproperties.onrender.com"];
+  }
+
+  return ["http://localhost:5173", "http://127.0.0.1:5173"];
+}
+
 app.disable("x-powered-by");
+app.use((request, response, next) => {
+  const origin = request.get("origin");
+  if (origin && getAllowedOrigins().includes(origin)) {
+    response.set("Access-Control-Allow-Origin", origin);
+    response.set("Vary", "Origin");
+    response.set("Access-Control-Allow-Credentials", "true");
+  }
+
+  if (request.method === "OPTIONS") {
+    if (!origin || !getAllowedOrigins().includes(origin)) {
+      return response.status(403).json({ error: "Request origin is not allowed." });
+    }
+    response.set("Access-Control-Allow-Methods", "GET,POST,PATCH,PUT,DELETE,OPTIONS");
+    response.set("Access-Control-Allow-Headers", "Content-Type,Authorization");
+    return response.sendStatus(204);
+  }
+
+  return next();
+});
 app.use(express.json({ limit: "100kb" }));
 app.use(cookieSession({
   name: "giza.admin",
