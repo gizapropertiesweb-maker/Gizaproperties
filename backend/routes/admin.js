@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { scryptSync, timingSafeEqual } from "node:crypto";
+import { createHmac, scryptSync, timingSafeEqual } from "node:crypto";
 import { rateLimit } from "express-rate-limit";
 import mongoose from "mongoose";
 import multer from "multer";
@@ -103,12 +103,53 @@ function adminIsConfigured() {
   return Boolean(process.env.ADMIN_USERNAME && process.env.ADMIN_PASSWORD && process.env.SESSION_SECRET);
 }
 
+function createAdminToken() {
+  const payload = Buffer.from(JSON.stringify({
+    admin: process.env.ADMIN_USERNAME,
+    expiresAt: Date.now() + 8 * 60 * 60 * 1000,
+  })).toString("base64url");
+  const signature = createHmac("sha256", process.env.SESSION_SECRET).update(payload).digest("base64url");
+  return `${payload}.${signature}`;
+}
+
+function verifyAdminToken(request) {
+  const authorization = request.get("authorization") || "";
+  if (!authorization.startsWith("Bearer ")) return false;
+
+  const token = authorization.slice(7);
+  const separator = token.lastIndexOf(".");
+  if (separator < 1) return false;
+
+  const payload = token.slice(0, separator);
+  const signature = token.slice(separator + 1);
+  const expectedSignature = createHmac("sha256", process.env.SESSION_SECRET)
+    .update(payload)
+    .digest("base64url");
+
+  const supplied = Buffer.from(signature);
+  const expected = Buffer.from(expectedSignature);
+  if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return false;
+
+  try {
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    return data.admin === process.env.ADMIN_USERNAME
+      && Number.isFinite(data.expiresAt)
+      && data.expiresAt > Date.now();
+  } catch {
+    return false;
+  }
+}
+
+function adminAuthenticated(request) {
+  return request.session?.admin === process.env.ADMIN_USERNAME || verifyAdminToken(request);
+}
+
 function requireAdmin(request, response, next) {
   if (!adminIsConfigured()) {
     return response.status(503).json({ error: "Admin sign-in is not configured on the server." });
   }
 
-  if (request.session?.admin !== process.env.ADMIN_USERNAME) {
+  if (!adminAuthenticated(request)) {
     return response.status(401).json({ error: "Please sign in to manage properties." });
   }
 
@@ -271,7 +312,7 @@ function normalizeProperty(body) {
 router.get("/session", (request, response) => {
   return response.json({
     configured: adminIsConfigured(),
-    authenticated: adminIsConfigured() && request.session?.admin === process.env.ADMIN_USERNAME,
+    authenticated: adminIsConfigured() && adminAuthenticated(request),
     imageUploadsConfigured: Boolean(process.env.IMGBB_API_KEY),
   });
 });
@@ -292,7 +333,7 @@ router.post("/login", requireSameOrigin, loginLimiter, (request, response) => {
   }
 
   request.session = { admin: process.env.ADMIN_USERNAME };
-  return response.json({ authenticated: true });
+  return response.json({ authenticated: true, token: createAdminToken() });
 });
 
 router.post("/logout", requireSameOrigin, requireAdmin, (request, response) => {

@@ -16,11 +16,16 @@ const emptyProperty = {
   featured: false,
 };
 
+const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || "https://gizaproperties.onrender.com").replace(/\/$/, "");
+const adminTokenKey = "giza.admin.token";
+
 async function adminRequest(url, options = {}) {
-  const response = await fetch(url, {
+  const token = sessionStorage.getItem(adminTokenKey);
+  const response = await fetch(`${apiBaseUrl}${url}`, {
     ...options,
     credentials: "include",
     headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(options.body && !(options.body instanceof FormData)
         ? { "Content-Type": "application/json" }
         : {}),
@@ -423,13 +428,15 @@ function AdminDashboard() {
     setBusy(true);
     setError("");
     try {
-      await adminRequest("/api/admin/login", {
+      const data = await adminRequest("/api/admin/login", {
         method: "POST",
         body: JSON.stringify({ username, password }),
       });
+      if (data.token) sessionStorage.setItem(adminTokenKey, data.token);
       setAuthenticated(true);
       await Promise.all([loadProperties(), loadInquiries()]);
     } catch (requestError) {
+      sessionStorage.removeItem(adminTokenKey);
       setError(requestError.message);
     } finally {
       setBusy(false);
@@ -441,11 +448,14 @@ function AdminDashboard() {
     setError("");
     try {
       await adminRequest("/api/admin/logout", { method: "POST" });
+      sessionStorage.removeItem(adminTokenKey);
       setAuthenticated(false);
       setProperties([]);
       setInquiries([]);
       setPropertyToEdit(null);
     } catch (requestError) {
+      sessionStorage.removeItem(adminTokenKey);
+      setAuthenticated(false);
       setError(requestError.message);
     } finally {
       setBusy(false);
