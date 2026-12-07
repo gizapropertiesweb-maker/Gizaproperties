@@ -45,9 +45,12 @@ function isAllowedOrigin(request) {
   const origin = request.get("origin");
   if (!origin) return false;
 
-  const configuredOrigin = process.env.CLIENT_ORIGIN;
-  const allowedOrigins = configuredOrigin
-    ? [new URL(configuredOrigin).origin]
+  const configuredOrigins = process.env.CLIENT_ORIGIN;
+  const allowedOrigins = configuredOrigins
+    ? configuredOrigins.split(",")
+      .map((value) => value.trim())
+      .filter(Boolean)
+      .map((value) => new URL(value).origin)
     : process.env.NODE_ENV === "production"
       ? [`${request.protocol}://${request.get("host")}`]
       : ["http://localhost:5173", "http://127.0.0.1:5173"];

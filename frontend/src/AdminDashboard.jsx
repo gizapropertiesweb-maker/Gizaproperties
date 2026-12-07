@@ -19,6 +19,7 @@ const emptyProperty = {
 async function adminRequest(url, options = {}) {
   const response = await fetch(url, {
     ...options,
+    credentials: "include",
     headers: {
       ...(options.body && !(options.body instanceof FormData)
         ? { "Content-Type": "application/json" }

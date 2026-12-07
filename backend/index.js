@@ -24,7 +24,7 @@ app.use(cookieSession({
   keys: [sessionSecret],
   maxAge: 8 * 60 * 60 * 1000,
   httpOnly: true,
-  sameSite: "strict",
+  sameSite: process.env.NODE_ENV === "production" ? "none" : "strict",
   secure: process.env.NODE_ENV === "production",
 }));
 
