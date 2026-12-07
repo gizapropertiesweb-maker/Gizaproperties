@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import mongoose from "mongoose";
+import { isRequestOriginAllowed } from "../origin.js";
 import Inquiry from "../models/Inquiry.js";
 import Property from "../models/Property.js";
 
@@ -41,25 +42,9 @@ function cleanText(value) {
   return value.replace(controlCharacters, "").trim();
 }
 
-function isAllowedOrigin(request) {
-  const origin = request.get("origin");
-  if (!origin) return false;
-
-  const configuredOrigins = process.env.CLIENT_ORIGIN;
-  const allowedOrigins = configuredOrigins
-    ? configuredOrigins.split(",")
-      .map((value) => value.trim())
-      .filter(Boolean)
-      .map((value) => new URL(value).origin)
-    : process.env.NODE_ENV === "production"
-      ? [`${request.protocol}://${request.get("host")}`]
-      : ["http://localhost:5173", "http://127.0.0.1:5173"];
-
-  return allowedOrigins.includes(origin);
-}
 
 router.post("/", inquiryLimiter, async (request, response) => {
-  if (!isAllowedOrigin(request)) {
+  if (!isRequestOriginAllowed(request)) {
     return response.status(403).json({ error: "Request origin is not allowed." });
   }
 

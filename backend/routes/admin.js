@@ -5,6 +5,7 @@ import mongoose from "mongoose";
 import multer from "multer";
 import Inquiry from "../models/Inquiry.js";
 import Property from "../models/Property.js";
+import { isRequestOriginAllowed } from "../origin.js";
 
 const router = Router();
 const loginLimiter = rateLimit({
@@ -122,25 +123,8 @@ function requireDatabase(_request, response, next) {
   return next();
 }
 
-function isAllowedOrigin(request) {
-  const origin = request.get("origin");
-  if (!origin) return false;
-
-  const configuredOrigins = process.env.CLIENT_ORIGIN;
-  const allowedOrigins = configuredOrigins
-    ? configuredOrigins.split(",")
-      .map((value) => value.trim())
-      .filter(Boolean)
-      .map((value) => new URL(value).origin)
-    : process.env.NODE_ENV === "production"
-      ? [`${request.protocol}://${request.get("host")}`]
-      : ["http://localhost:5173", "http://127.0.0.1:5173"];
-
-  return allowedOrigins.includes(origin);
-}
-
 function requireSameOrigin(request, response, next) {
-  if (!isAllowedOrigin(request)) {
+  if (!isRequestOriginAllowed(request)) {
     return response.status(403).json({ error: "Request origin is not allowed." });
   }
 
