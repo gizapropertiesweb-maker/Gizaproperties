@@ -40,4 +40,6 @@ Published property cards open `/properties/:id`, where visitors can browse the m
 
 ## Production
 
-Run `npm run build` to create the frontend bundle in `frontend/dist`, then set `NODE_ENV=production`, `MONGODB_URI`, `SESSION_SECRET`, and `CLIENT_ORIGIN` in `backend/.env` before running `npm start` from the GIZA project root. Express serves the API and the built frontend.
+Run `npm run build` to create the frontend bundle in `frontend/dist`, then set `NODE_ENV=production`, `MONGODB_URI`, `SESSION_SECRET`, and `CLIENT_ORIGIN` in the hosting service's environment before running `npm start` from the GIZA project root. Express serves the API and the built frontend. The API binds to `0.0.0.0` and the port supplied by the host. If MongoDB is temporarily unavailable, the API remains up, reports database health as unavailable, and retries the connection with increasing delays.
+
+For MongoDB Atlas, verify that the cluster is running and that the Atlas Network Access IP access list allows the Render service's outbound IP addresses. In Render, find the service's outbound IP addresses/ranges and allow only those in Atlas, preserving any CIDR ranges Render provides (a single IP can use `/32`); avoid broad access rules such as `0.0.0.0/0`. Set `MONGODB_URI` as a secret environment variable on the Render backend service, using the Atlas-provided connection string and the intended database name. If the database user's password contains reserved URI characters, percent-encode those characters in the URI. Redeploy after changing Render variables or Atlas access settings.

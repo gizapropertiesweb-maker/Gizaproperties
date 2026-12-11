@@ -9,6 +9,10 @@ router.get("/:id", async (request, response) => {
     return response.status(400).json({ error: "Invalid property ID." });
   }
 
+  if (mongoose.connection.readyState !== 1) {
+    return response.status(503).json({ error: "Property listings are temporarily unavailable." });
+  }
+
   const property = await Property.findOne({
     _id: request.params.id,
     published: true,

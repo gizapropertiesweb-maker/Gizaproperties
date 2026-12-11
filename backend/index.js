@@ -6,7 +6,7 @@ import mongoose from "mongoose";
 import multer from "multer";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { connectToDatabase } from "./db.js";
+import { connectToDatabase, reconnectToDatabase } from "./db.js";
 import adminRouter from "./routes/admin.js";
 import inquiriesRouter from "./routes/inquiries.js";
 import propertiesRouter from "./routes/properties.js";
@@ -95,10 +95,23 @@ async function startServer() {
     throw new Error("SESSION_SECRET must be set in production.");
   }
 
-  await connectToDatabase();
-  app.listen(port, () => {
-    console.log(`Giza Properties API listening on port ${port}.`);
+  const databaseConnected = await connectToDatabase();
+  if (!databaseConnected && process.env.MONGODB_URI) {
+    void reconnectToDatabase();
+  }
+
+  mongoose.connection.on("disconnected", () => {
+    if (process.env.MONGODB_URI) {
+      console.warn("MongoDB disconnected; attempting to reconnect with backoff.");
+      void reconnectToDatabase();
+    }
   });
+
+  await new Promise((resolve, reject) => {
+    const server = app.listen(port, "0.0.0.0", resolve);
+    server.once("error", reject);
+  });
+  console.log(`Giza Properties API listening on 0.0.0.0:${port}.`);
 }
 
 startServer().catch((error) => {
