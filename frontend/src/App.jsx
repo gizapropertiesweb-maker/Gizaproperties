@@ -713,8 +713,8 @@ function About() {
       <div className="about-inner">
         <div className="about-image" data-reveal>
           <img
-            src="https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1400&q=85"
-            alt="Contemporary home with a landscaped garden"
+            src="https://i.ibb.co/Z1g4BGFN/who-we-are.jpg"
+            alt="Residential property in Kigali"
             loading="lazy"
           />
           <div className="about-image-note">
